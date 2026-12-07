@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "supabase-gen-types": "npx supabase gen types typescript --project-id \"gqmvxxxzcvcsawqrljew\" --schema public > ./src/types/database.types.ts",
+    "supabase-gen-types": "npx supabase gen types typescript --remote=\"gqmvxxxzcvcsawqrljew\" --schema public > ./src/types/database.types.ts",
     "supabase-gen-schemas": "supazod -i ./src/types/database.types.ts -o ./src/types/schemas/supabase/schemas.ts --inline-types"
   },
   "dependencies": {
@@ -21,14 +21,14 @@
     "@mantine/modals": "9.6.0",
     "@mantine/notifications": "^9.6.0",
     "@supabase/supabase-js": "^2.115.0",
-    "@tanstack/charts": "^0.16.2",
+    "@tanstack/charts": "^0.16.0",
     "@tanstack/markdown": "^0.0.13",
     "@tanstack/react-hotkeys": "^0.10.0",
     "@tanstack/react-query": "^5.102.8",
     "@tanstack/react-query-devtools": "^5.102.8",
-    "@tanstack/react-router": "^1.171.0",
-    "@tanstack/react-router-devtools": "^1.167.5",
-    "axios": "^1.22.0",
+    "@tanstack/react-router": "^1.170.32",
+    "@tanstack/react-router-devtools": "^1.167.1",
+    "axios": "1.20.0",
     "dexie": "^4.4.5",
     "dexie-react-hooks": "^4.4.0",
     "react": "^19.2.8",
@@ -36,7 +36,7 @@
     "react-icons": "^5.7.0",
     "react-intl": "^10.2.2",
     "react-jss": "^10.10.0",
-    "zod": "^4.6.7",
+    "zod": "^4.5.4",
     "zustand": "^5.0.15"
   },
   "devDependencies": {
@@ -64,11 +64,11 @@
     "globals": "^17.11.0",
     "jsdom": "^29.1.1",
     "msw": "^3.0.3",
-    "supabase": "^2.122.1",
+    "supabase": "^3.5.0",
     "supazod": "^4.5.0",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.67.0",
-    "vite": "^8.4.1",
+    "vite": "^8.2.2",
     "vitest": "^5.0.5"
   }
 }

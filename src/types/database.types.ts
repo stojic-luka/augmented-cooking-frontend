@@ -1234,6 +1234,7 @@ export type Database = {
       };
       admin_update_profile: {
         Args: {
+          new_is_active?: boolean;
           new_role?: string;
           new_subscription_tier?: string;
           target_user_id?: string;

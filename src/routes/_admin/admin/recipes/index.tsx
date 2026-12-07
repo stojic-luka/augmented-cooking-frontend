@@ -4,7 +4,7 @@ import { AdminRecipesPage, AdminRecipesPageError, AdminRecipesPagePending, admin
 
 export const Route = createFileRoute('/_admin/admin/recipes/')({
   loader: async ({ context }) => {
-    await context.queryClient.fetchInfiniteQuery(adminRecipesOptions());
+    await context.queryClient.infiniteQuery(adminRecipesOptions());
   },
   pendingComponent: AdminRecipesPagePending,
   errorComponent: ({ error, reset }) => (

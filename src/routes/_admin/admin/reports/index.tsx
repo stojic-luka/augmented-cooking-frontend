@@ -9,7 +9,7 @@ import {
 
 export const Route = createFileRoute('/_admin/admin/reports/')({
   loader: async ({ context }) => {
-    await context.queryClient.fetchInfiniteQuery(bugReportsOptions());
+    await context.queryClient.infiniteQuery(bugReportsOptions());
   },
   pendingComponent: AdminBugReportsPagePending,
   errorComponent: ({ error, reset }) => (

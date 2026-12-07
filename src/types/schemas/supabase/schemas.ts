@@ -1416,6 +1416,7 @@ export const publicAdminSetCuisineActiveArgsSchema = z.object({
 export const publicAdminSetCuisineActiveReturnsSchema = z.undefined();
 
 export const publicAdminUpdateProfileArgsSchema = z.object({
+  new_is_active: z.boolean().optional(),
   new_role: z.string().optional(),
   new_subscription_tier: z.string().optional(),
   target_user_id: z.string().optional(),

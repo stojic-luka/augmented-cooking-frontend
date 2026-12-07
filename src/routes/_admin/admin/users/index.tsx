@@ -4,7 +4,7 @@ import { AdminUsersPage, AdminUsersPageError, AdminUsersPagePending, adminUsersO
 
 export const Route = createFileRoute('/_admin/admin/users/')({
   loader: async ({ context }) => {
-    await context.queryClient.fetchInfiniteQuery(adminUsersOptions());
+    await context.queryClient.infiniteQuery(adminUsersOptions());
   },
   pendingComponent: AdminUsersPagePending,
   errorComponent: ({ error, reset }) => (
