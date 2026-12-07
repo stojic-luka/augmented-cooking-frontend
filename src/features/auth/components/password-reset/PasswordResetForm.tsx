@@ -2,7 +2,7 @@ import { Alert, Anchor, Button, PasswordInput, Stack, Text } from '@mantine/core
 import { schemaResolver, useForm } from '@mantine/form';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState, type ComponentPropsWithoutRef } from 'react';
-import { updatePassword } from '../../services';
+import { ensureActiveUser, updatePassword } from '../../services';
 import { getErrorMessage } from '@/utils';
 import { PasswordStrength } from '../PasswordStrength';
 import { passwordResetSchema, type PasswordResetFormValues } from './schemas';
@@ -27,6 +27,8 @@ export function PasswordResetForm({ className, ...props }: Readonly<ComponentPro
     setError(null);
 
     try {
+      await ensureActiveUser();
+
       await updatePassword(values.password);
     } catch (err) {
       setError(getErrorMessage(err, FALLBACK_ERROR));

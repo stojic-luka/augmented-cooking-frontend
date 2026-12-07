@@ -5,6 +5,8 @@ export type ChatRole = z.infer<typeof chatRoleSchema>;
 
 export interface ChatSession {
   id: string;
+  /** Local ownership boundary; records from before user scoping have no owner. */
+  userId?: string;
   title: string;
   /** Model preference for this chat (ai_models.id); null = resolve at send time. */
   modelId?: string | null;
@@ -14,6 +16,8 @@ export interface ChatSession {
 
 export interface ChatMessage {
   id: string;
+  /** Local ownership boundary; records from before user scoping have no owner. */
+  userId?: string;
   sessionId: string;
   role: ChatRole;
   content: string;

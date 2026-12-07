@@ -2,7 +2,7 @@ import { Alert, Anchor, Button, Group, Stack, TextInput, type StackProps } from 
 import { schemaResolver, useForm } from '@mantine/form';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { requestPasswordReset } from '../../services';
+import { ensureActiveUser, requestPasswordReset } from '../../services';
 import { getErrorMessage } from '@/utils';
 import { forgotPasswordSchema, type ForgotPasswordFormValues } from './schemas';
 
@@ -23,6 +23,8 @@ export function ForgotPasswordForm({ className, ...props }: Readonly<StackProps>
     setError(null);
 
     try {
+      await ensureActiveUser();
+
       await requestPasswordReset(email);
     } catch (err) {
       // Prefer the generic message unless known-safe Supabase error codes are

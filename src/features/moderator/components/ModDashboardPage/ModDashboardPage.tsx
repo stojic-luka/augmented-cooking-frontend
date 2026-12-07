@@ -1,7 +1,10 @@
-import { Badge, Button, Container, Group, Paper, SimpleGrid, Stack, Tabs, Text, Title } from '@mantine/core';
+import { Badge, Button, Container, Group, Loader, Paper, SimpleGrid, Stack, Tabs, Text, Title } from '@mantine/core';
 import { modals } from '@mantine/modals';
+import { useQuery } from '@tanstack/react-query';
 import { LuMessageSquareWarning, LuTicket, LuTrash2 } from 'react-icons/lu';
+import { z } from 'zod';
 import { EmptyState } from '@components';
+import { getSupabaseBrowserClient } from '@lib/supabase';
 import { ModQueueCard } from '../ModQueueCard';
 import { ModReportRow } from '../ModReportRow';
 import {
@@ -12,12 +15,41 @@ import {
   useReportQueue,
   useSetReportStatus,
 } from '../../hooks';
+import { moderatorKeys } from '../../query-keys';
+import { useRef } from 'react';
+import { useAutoLoadMore } from '@features/recipes';
 
 type ModTab = 'recipes' | 'reviews' | 'reports';
 
 interface ModDashboardPageProps {
   /** Tab selected on first render; lets /mod/reviews deep-link into the reviews queue. */
   initialTab?: ModTab;
+}
+
+function RecipesAwaitingReviewCard() {
+  const countQuery = useQuery({
+    queryKey: moderatorKeys.pendingRecipeCount(),
+    queryFn: async () => {
+      const { count, error } = await getSupabaseBrowserClient()
+        .from('recipes')
+        .select('id', { count: 'exact', head: true })
+        .in('moderation_status', ['pending', 'flagged']);
+
+      if (error) {
+        throw new Error(`Failed to count recipes awaiting review: ${error.message}`);
+      }
+
+      return z.number().int().nonnegative().parse(count ?? 0);
+    },
+  });
+
+  return (
+    <ModQueueCard
+      icon={<LuMessageSquareWarning size={18} />}
+      label="Recipes awaiting review"
+      value={countQuery.data ?? 0}
+    />
+  );
 }
 
 /** Moderator dashboard: pending recipes, review queue, and reported content. */
@@ -29,9 +61,24 @@ export function ModDashboardPage({ initialTab = 'recipes' }: Readonly<ModDashboa
   const moderateReview = useModerateReview();
   const setReportStatus = useSetReportStatus();
 
-  const pending = pendingQuery.data ?? [];
-  const reviews = reviewsQuery.data ?? [];
-  const reports = reportsQuery.data ?? [];
+  const isLoadMoreError = pendingQuery.isFetchNextPageError;
+  const loadMore = () => {
+    if (!pendingQuery.hasNextPage || pendingQuery.isFetchingNextPage) return;
+    void pendingQuery.fetchNextPage();
+  };
+
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  useAutoLoadMore(sentinelRef, loadMore, pendingQuery.hasNextPage && !pendingQuery.isFetchingNextPage && !isLoadMoreError);
+
+  // Infinite-query data is `{ pages: PendingRecipesPage[] }`, not a recipe
+  // array. Keep the UI stable while the query is initializing or while a
+  // partially populated cache is being replaced.
+  const pendingPages = pendingQuery.data?.pages;
+  const pending = (Array.isArray(pendingPages) ? pendingPages : []).flatMap((page) =>
+    Array.isArray(page?.data) ? page.data : [],
+  );
+  const reviews = Array.isArray(reviewsQuery.data) ? reviewsQuery.data : [];
+  const reports = Array.isArray(reportsQuery.data) ? reportsQuery.data : [];
 
   const decide = (recipeId: string, decision: 'approve' | 'reject' | 'flag', title: string) => {
     if (decision === 'approve') {
@@ -64,7 +111,7 @@ export function ModDashboardPage({ initialTab = 'recipes' }: Readonly<ModDashboa
         <Title order={1}>Moderation dashboard</Title>
 
         <SimpleGrid cols={{ base: 1, sm: 3 }}>
-          <ModQueueCard icon={<LuMessageSquareWarning size={18} />} label="Recipes awaiting review" value={pending.length} />
+          <RecipesAwaitingReviewCard />
           <ModQueueCard icon={<LuMessageSquareWarning size={18} />} label="Reviews to moderate" value={reviews.length} />
           <ModQueueCard icon={<LuTicket size={18} />} label="Open reports" value={reports.length} />
         </SimpleGrid>
@@ -140,6 +187,24 @@ export function ModDashboardPage({ initialTab = 'recipes' }: Readonly<ModDashboa
                     </Group>
                   </Paper>
                 ))}
+                <Stack ref={sentinelRef} gap="xs" align="center" py="md">
+                  {isLoadMoreError ? (
+                    <>
+                      <Text size="sm" c="red">
+                        Couldn&apos;t load more recipes.
+                      </Text>
+                      <Button variant="light" onClick={loadMore}>
+                        Retry
+                      </Button>
+                    </>
+                  ) : pendingQuery.isFetchingNextPage ? (
+                    <Loader size="sm" />
+                  ) : !pendingQuery.hasNextPage ? (
+                    <Text size="sm" c="dimmed">
+                      No more recipes to review
+                    </Text>
+                  ) : null}
+                </Stack>
               </Stack>
             )}
           </Tabs.Panel>

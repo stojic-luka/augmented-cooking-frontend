@@ -10,6 +10,6 @@ export const planDb = new Dexie('augmented-cooking-planner') as Dexie & {
   mealPlanEntries: EntityTable<MealPlanEntry, 'id'>;
 };
 
-planDb.version(1).stores({
-  mealPlanEntries: 'id, date, meal_type, recipe_id',
+planDb.version(2).stores({
+  mealPlanEntries: 'id, userId, date, meal_type, recipe_id, [userId+date]',
 });

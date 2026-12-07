@@ -21,7 +21,6 @@ export async function fetchTicketQueue(): Promise<ModTicket[]> {
   const { data, error } = await supabase
     .from('support_tickets')
     .select('*, requester:public_profile_info!support_tickets_user_id_fkey(display_name)')
-    .neq('status', 'resolved')
     .order('updated_at', { ascending: false });
 
   if (error) {

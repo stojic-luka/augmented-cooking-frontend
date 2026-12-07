@@ -2,7 +2,7 @@ import { Alert, Anchor, Button, Group, PasswordInput, Stack, Text, TextInput } f
 import { schemaResolver, useForm } from '@mantine/form';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { login } from '../../services';
+import { ensureActiveUser, login } from '../../services';
 import { roleStartPath } from '../../utils';
 import { getErrorMessage } from '@/utils';
 import { loginSchema, type LoginFormValues } from './schemas';
@@ -37,6 +37,9 @@ export function LoginForm({ nextPath, notice }: Readonly<LoginFormProps>) {
       // The role resolves from the fresh session's profile inside the login
       // service before any navigation, so a role default is never guessed.
       const signedIn = await login(values.email, values.password);
+
+      await ensureActiveUser();
+
       target = nextPath ?? roleStartPath(signedIn.data.role);
     } catch (err) {
       // Navigation stays outside the try so a failed route transition
@@ -52,9 +55,7 @@ export function LoginForm({ nextPath, notice }: Readonly<LoginFormProps>) {
 
   return (
     <Stack gap="md">
-      {notice ? (
-        <Alert variant="light">{notice}</Alert>
-      ) : null}
+      {notice ? <Alert variant="light">{notice}</Alert> : null}
 
       {error ? (
         <Alert color="red" variant="light" role="alert">

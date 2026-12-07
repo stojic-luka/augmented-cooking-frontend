@@ -2,7 +2,7 @@ import { Alert, Anchor, Button, Group, PinInput, Stack, Text, TextInput, type St
 import { schemaResolver, useForm } from '@mantine/form';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { sendOtp, verifyOtp } from '../../services';
+import { ensureActiveUser, sendOtp, verifyOtp } from '../../services';
 import { getErrorMessage } from '@/utils';
 import { otpVerificationSchema, type OtpVerificationFormValues } from './schemas';
 
@@ -45,6 +45,8 @@ export function OtpVerificationForm({
     setError(null);
 
     try {
+      await ensureActiveUser();
+
       await verifyOtp(email, token);
     } catch (err) {
       setError(getErrorMessage(err, COPY.verifyError));

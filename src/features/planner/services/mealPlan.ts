@@ -27,11 +27,15 @@ async function fetchPlanRecipes(recipeIds: string[]): Promise<Map<string, FullRe
 }
 
 export async function fetchMealPlan(
-  _userId: string | null,
+  userId: string | null,
   weekStart: string,
   weekEnd: string,
 ): Promise<MealPlanEntryWithRecipe[]> {
-  const entries = await planDb.mealPlanEntries.where('date').between(weekStart, weekEnd, true, true).toArray();
+  if (!userId) return [];
+  const entries = await planDb.mealPlanEntries
+    .where('[userId+date]')
+    .between([userId, weekStart], [userId, weekEnd], true, true)
+    .toArray();
 
   const recipes = await fetchPlanRecipes([...new Set(entries.map((entry) => entry.recipe_id))]);
 
@@ -46,11 +50,13 @@ export async function fetchMealPlan(
 }
 
 export async function addMealEntry(
-  _userId: string | null,
+  userId: string | null,
   input: { date: string; mealType: MealType; recipeId: string; servings: number },
 ): Promise<void> {
+  if (!userId) throw new Error('You must be signed in to update your meal plan.');
   await planDb.mealPlanEntries.add({
     id: crypto.randomUUID(),
+    userId,
     date: input.date,
     meal_type: input.mealType,
     recipe_id: input.recipeId,
@@ -59,10 +65,14 @@ export async function addMealEntry(
   });
 }
 
-export async function updateMealEntryServings(entryId: string, servings: number): Promise<void> {
-  await planDb.mealPlanEntries.update(entryId, { servings });
+export async function updateMealEntryServings(userId: string | null, entryId: string, servings: number): Promise<void> {
+  if (!userId) return;
+  const entry = await planDb.mealPlanEntries.get(entryId);
+  if (entry?.userId === userId) await planDb.mealPlanEntries.update(entryId, { servings });
 }
 
-export async function removeMealEntry(entryId: string): Promise<void> {
-  await planDb.mealPlanEntries.delete(entryId);
+export async function removeMealEntry(userId: string | null, entryId: string): Promise<void> {
+  if (!userId) return;
+  const entry = await planDb.mealPlanEntries.get(entryId);
+  if (entry?.userId === userId) await planDb.mealPlanEntries.delete(entryId);
 }

@@ -8,7 +8,7 @@ import {
 
 export const Route = createFileRoute('/_moderator/mod/dashboard/')({
   loader: async ({ context }) => {
-    await context.queryClient.query(pendingRecipesOptions());
+    await context.queryClient.fetchInfiniteQuery(pendingRecipesOptions());
   },
   pendingComponent: ModDashboardPagePending,
   errorComponent: ({ error }) => <ModDashboardPageError error={error} />,

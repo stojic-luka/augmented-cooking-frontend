@@ -7,6 +7,7 @@ export type MealType = z.infer<typeof mealTypeSchema>;
 /** Local-only (Dexie) entry; recipes are joined at read time via Supabase. */
 export const mealPlanEntrySchema = z.object({
   id: z.string(),
+  userId: z.string().optional(),
   date: z.string(),
   meal_type: mealTypeSchema,
   recipe_id: z.string(),

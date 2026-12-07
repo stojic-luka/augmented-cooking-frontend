@@ -6,7 +6,7 @@ export const chatDb = new Dexie('augmented-cooking-chat') as Dexie & {
   messages: EntityTable<ChatMessage, 'id'>;
 };
 
-chatDb.version(1).stores({
-  sessions: 'id, updatedAt',
-  messages: 'id, sessionId, [sessionId+createdAt]',
+chatDb.version(2).stores({
+  sessions: 'id, userId, updatedAt, [userId+updatedAt]',
+  messages: 'id, userId, sessionId, [userId+sessionId+createdAt]',
 });

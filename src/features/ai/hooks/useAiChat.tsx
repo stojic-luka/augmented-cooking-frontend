@@ -25,56 +25,62 @@ import { deriveChatTitle, UNTITLED_CHAT_TITLE } from '../utils/chatTitle';
 import { readStreamAnswerPreference } from '../utils/streamPreference';
 
 export function useChatSessions() {
+  const { user } = useAuthUser();
   return useQuery({
-    queryKey: aiChatKeys.sessions(),
-    queryFn: listSessions,
+    queryKey: aiChatKeys.sessions(user?.id ?? 'anonymous'),
+    queryFn: () => listSessions(user?.id ?? null),
     staleTime: 0,
   });
 }
 
 export function useChatMessages(sessionId: string | null) {
+  const { user } = useAuthUser();
   return useQuery({
-    queryKey: aiChatKeys.messages(sessionId ?? 'none'),
-    queryFn: () => getMessages(sessionId as string),
+    queryKey: aiChatKeys.messages(user?.id ?? 'anonymous', sessionId ?? 'none'),
+    queryFn: () => getMessages(user?.id ?? null, sessionId as string),
     enabled: Boolean(sessionId),
     staleTime: 0,
   });
 }
 
 export function useCreateChatSession() {
+  const { user } = useAuthUser();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (title?: string) => createSession(title),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: aiChatKeys.sessions() }),
+    mutationFn: (title?: string) => createSession(user?.id ?? null, title),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: aiChatKeys.sessions(user?.id ?? 'anonymous') }),
   });
 }
 
 export function useRenameChatSession() {
+  const { user } = useAuthUser();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ sessionId, title }: { sessionId: string; title: string }) => renameSession(sessionId, title),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: aiChatKeys.sessions() }),
+    mutationFn: ({ sessionId, title }: { sessionId: string; title: string }) => renameSession(user?.id ?? null, sessionId, title),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: aiChatKeys.sessions(user?.id ?? 'anonymous') }),
   });
 }
 
 export function useSetChatModel() {
+  const { user } = useAuthUser();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: ({ sessionId, modelId }: { sessionId: string; modelId: string | null }) =>
-      setSessionModel(sessionId, modelId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: aiChatKeys.sessions() }),
+      setSessionModel(user?.id ?? null, sessionId, modelId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: aiChatKeys.sessions(user?.id ?? 'anonymous') }),
   });
 }
 
 export function useDeleteChatSession() {
+  const { user } = useAuthUser();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (sessionId: string) => deleteSession(sessionId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: aiChatKeys.sessions() }),
+    mutationFn: (sessionId: string) => deleteSession(user?.id ?? null, sessionId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: aiChatKeys.sessions(user?.id ?? 'anonymous') }),
   });
 }
 
@@ -125,7 +131,7 @@ const IDLE_STREAM_PREVIEW: StreamPreview = { active: false, text: '', sessionId:
  */
 export function useSendChatMessage(sessionId: string | null) {
   const queryClient = useQueryClient();
-  const { profile } = useAuthUser();
+  const { user, profile } = useAuthUser();
   const modelsQuery = useAiModels(true);
   const catalogWarnedRef = useRef(false);
 
@@ -143,18 +149,18 @@ export function useSendChatMessage(sessionId: string | null) {
         throw new Error('Start a conversation first.');
       }
 
-      const [history, session] = await Promise.all([getMessages(activeSessionId), getSession(activeSessionId)]);
+      const [history, session] = await Promise.all([getMessages(user?.id ?? null, activeSessionId), getSession(user?.id ?? null, activeSessionId)]);
 
       // First message on a still-untitled chat names the chat after itself.
       if (history.length === 0 && session && session.title === UNTITLED_CHAT_TITLE) {
-        await renameSession(activeSessionId, deriveChatTitle(content));
-        queryClient.invalidateQueries({ queryKey: aiChatKeys.sessions() });
+        await renameSession(user?.id ?? null, activeSessionId, deriveChatTitle(content));
+        queryClient.invalidateQueries({ queryKey: aiChatKeys.sessions(user?.id ?? 'anonymous') });
       }
 
-      await appendMessage(activeSessionId, 'user', content);
+      await appendMessage(user?.id ?? null, activeSessionId, 'user', content);
       // Show the user's turn immediately — the reply's invalidation is far
       // too late for it.
-      queryClient.invalidateQueries({ queryKey: aiChatKeys.messages(activeSessionId) });
+      queryClient.invalidateQueries({ queryKey: aiChatKeys.messages(user?.id ?? 'anonymous', activeSessionId) });
 
       const turns = [...history, { role: 'user' as const, content }].map((message) => ({
         role: message.role,
@@ -186,8 +192,8 @@ export function useSendChatMessage(sessionId: string | null) {
           color: 'yellow',
         });
         // Persist the fallback so the guard does not re-fire on every send.
-        await setSessionModel(activeSessionId, resolved.modelId);
-        queryClient.invalidateQueries({ queryKey: aiChatKeys.sessions() });
+        await setSessionModel(user?.id ?? null, activeSessionId, resolved.modelId);
+        queryClient.invalidateQueries({ queryKey: aiChatKeys.sessions(user?.id ?? 'anonymous') });
       }
 
       if (readStreamAnswerPreference()) {
@@ -214,17 +220,17 @@ export function useSendChatMessage(sessionId: string | null) {
           });
 
           if (accumulated) {
-            await appendMessage(activeSessionId, 'assistant', accumulated);
+            await appendMessage(user?.id ?? null, activeSessionId, 'assistant', accumulated);
             // Refetch before the preview clears so the bubble never blanks out.
-            await queryClient.invalidateQueries({ queryKey: aiChatKeys.messages(activeSessionId) });
+            await queryClient.invalidateQueries({ queryKey: aiChatKeys.messages(user?.id ?? 'anonymous', activeSessionId) });
           }
         } catch (error) {
           const stopped = controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError');
           if (stopped) {
             // The user chose to stop: keep the partial answer, no error toast.
-            if (accumulated && (await getSession(activeSessionId))) {
-              await appendMessage(activeSessionId, 'assistant', accumulated, undefined, 'stopped');
-              await queryClient.invalidateQueries({ queryKey: aiChatKeys.messages(activeSessionId) });
+            if (accumulated && (await getSession(user?.id ?? null, activeSessionId))) {
+              await appendMessage(user?.id ?? null, activeSessionId, 'assistant', accumulated, undefined, 'stopped');
+              await queryClient.invalidateQueries({ queryKey: aiChatKeys.messages(user?.id ?? 'anonymous', activeSessionId) });
             }
             return;
           }
@@ -232,9 +238,9 @@ export function useSendChatMessage(sessionId: string | null) {
           if (accumulated) {
             // Mid-stream failure: keep the partial answer marked as failed and
             // let the error surface (the page shows the notification).
-            if (await getSession(activeSessionId)) {
-              await appendMessage(activeSessionId, 'assistant', accumulated, undefined, 'failed');
-              await queryClient.invalidateQueries({ queryKey: aiChatKeys.messages(activeSessionId) });
+            if (await getSession(user?.id ?? null, activeSessionId)) {
+              await appendMessage(user?.id ?? null, activeSessionId, 'assistant', accumulated, undefined, 'failed');
+              await queryClient.invalidateQueries({ queryKey: aiChatKeys.messages(user?.id ?? 'anonymous', activeSessionId) });
             }
             throw chatError(error instanceof Error ? error.message : 'Streaming failed.', 'Answer interrupted');
           }
@@ -249,14 +255,14 @@ export function useSendChatMessage(sessionId: string | null) {
       }
 
       const { text, tokensUsed } = await sendChatMessage(activeSessionId, turns, resolved.modelId);
-      await appendMessage(activeSessionId, 'assistant', text, tokensUsed);
+      await appendMessage(user?.id ?? null, activeSessionId, 'assistant', text, tokensUsed);
     },
     onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({ queryKey: aiChatKeys.messages(variables.sessionId ?? sessionId ?? 'none') });
-      queryClient.invalidateQueries({ queryKey: aiChatKeys.sessions() });
+      queryClient.invalidateQueries({ queryKey: aiChatKeys.messages(user?.id ?? 'anonymous', variables.sessionId ?? sessionId ?? 'none') });
+      queryClient.invalidateQueries({ queryKey: aiChatKeys.sessions(user?.id ?? 'anonymous') });
     },
     onError: (_error, variables) => {
-      queryClient.invalidateQueries({ queryKey: aiChatKeys.messages(variables.sessionId ?? sessionId ?? 'none') });
+      queryClient.invalidateQueries({ queryKey: aiChatKeys.messages(user?.id ?? 'anonymous', variables.sessionId ?? sessionId ?? 'none') });
     },
   });
 

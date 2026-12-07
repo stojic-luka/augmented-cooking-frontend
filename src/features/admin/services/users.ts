@@ -15,11 +15,12 @@ export const adminUserSchema = profilesRowSchema
     role: true,
     subscription_tier: true,
     created_at: true,
+    is_active: true,
   })
   .extend({ email: z.string().nullable() });
 export type AdminUser = z.infer<typeof adminUserSchema>;
 
-const adminUserUpdateSchema = profilesUpdateSchema.pick({ role: true, subscription_tier: true });
+const adminUserUpdateSchema = profilesUpdateSchema.pick({ role: true, subscription_tier: true, is_active: true });
 export type AdminUserUpdate = z.infer<typeof adminUserUpdateSchema>;
 export { adminUserUpdateSchema };
 
@@ -47,7 +48,7 @@ export async function fetchAdminUsers(cursor: string | null): Promise<AdminUserP
   const spec = SORT_SPECS.recent;
   const payload = cursor ? decodeCursorForSort(cursor, 'recent') : null;
 
-  let query = supabase.from('profiles').select('id, display_name, role, subscription_tier, created_at');
+  let query = supabase.from('profiles').select('id, display_name, role, subscription_tier, created_at, is_active');
 
   // Keyset seek: rows strictly after the cursor in (created_at, id) order.
   if (payload) {
@@ -91,12 +92,18 @@ export async function updateUser(userId: string, patch: AdminUserUpdate): Promis
   // narrowly against the agreed signature until the function ships.
   const staffRpc = supabase.rpc.bind(supabase) as unknown as (
     fn: 'admin_update_profile',
-    args: { target_user_id: string; new_role: string | null; new_subscription_tier: string | null },
+    args: {
+      target_user_id: string;
+      new_role: string | null;
+      new_subscription_tier: string | null;
+      new_is_active: boolean | null;
+    },
   ) => PromiseLike<{ error: { message: string } | null }>;
   const { error } = await staffRpc('admin_update_profile', {
     target_user_id: userId,
     new_role: patch.role ?? null,
     new_subscription_tier: patch.subscription_tier ?? null,
+    new_is_active: patch.is_active ?? null,
   });
 
   if (error) {

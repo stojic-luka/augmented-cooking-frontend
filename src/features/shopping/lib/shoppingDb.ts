@@ -11,7 +11,7 @@ export const shoppingDb = new Dexie('augmented-cooking-shopping') as Dexie & {
   shoppingItems: EntityTable<ShoppingItem, 'id'>;
 };
 
-shoppingDb.version(1).stores({
-  shoppingLists: 'id, created_at',
-  shoppingItems: 'id, list_id, checked, created_at',
+shoppingDb.version(2).stores({
+  shoppingLists: 'id, userId, created_at, [userId+created_at]',
+  shoppingItems: 'id, userId, list_id, checked, created_at, [userId+list_id+created_at]',
 });

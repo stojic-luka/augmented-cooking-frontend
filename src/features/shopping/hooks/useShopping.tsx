@@ -1,5 +1,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { notifications } from '@mantine/notifications';
+import { useAuthUser } from '@features/auth/providers/user';
 import { shoppingKeys } from '../query-keys';
 import {
   addShoppingItems,
@@ -20,13 +21,16 @@ export const useShoppingListsOptions = (userId: string | null) =>
   });
 export const useShoppingLists = (userId: string | null) => useQuery(useShoppingListsOptions(userId));
 
-export const useShoppingItemsOptions = (listId: string | null) =>
+export const useShoppingItemsOptions = (userId: string | null, listId: string | null) =>
   queryOptions({
     queryKey: shoppingKeys.list(listId ?? 'none'),
-    queryFn: () => fetchShoppingItems(listId as string),
-    enabled: Boolean(listId),
+    queryFn: () => fetchShoppingItems(userId, listId as string),
+    enabled: Boolean(listId && userId),
   });
-export const useShoppingItems = (listId: string | null) => useQuery(useShoppingItemsOptions(listId));
+export const useShoppingItems = (listId: string | null) => {
+  const { user } = useAuthUser();
+  return useQuery(useShoppingItemsOptions(user?.id ?? null, listId));
+};
 
 function useInvalidateLists(userId: string | null) {
   const queryClient = useQueryClient();
@@ -59,10 +63,11 @@ export function useDeleteShoppingList(userId: string | null) {
 }
 
 export function useAddShoppingItems() {
+  const { user } = useAuthUser();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ listId, items }: { listId: string; items: ShoppingItemInput[] }) => addShoppingItems(listId, items),
+    mutationFn: ({ listId, items }: { listId: string; items: ShoppingItemInput[] }) => addShoppingItems(user?.id ?? null, listId, items),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: shoppingKeys.list(variables.listId) });
       notifications.show({ message: 'Items added to your shopping list.', color: 'green' });
@@ -71,11 +76,12 @@ export function useAddShoppingItems() {
 }
 
 export function useUpdateShoppingItem(listId: string | null) {
+  const { user } = useAuthUser();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: ({ itemId, patch }: { itemId: string; patch: Parameters<typeof updateShoppingItem>[1] }) =>
-      updateShoppingItem(itemId, patch),
+      updateShoppingItem(user?.id ?? null, itemId, patch),
     onSuccess: () => {
       if (listId) {
         queryClient.invalidateQueries({ queryKey: shoppingKeys.list(listId) });
@@ -85,10 +91,11 @@ export function useUpdateShoppingItem(listId: string | null) {
 }
 
 export function useDeleteShoppingItem(listId: string | null) {
+  const { user } = useAuthUser();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (itemId: string) => deleteShoppingItem(itemId),
+    mutationFn: (itemId: string) => deleteShoppingItem(user?.id ?? null, itemId),
     onSuccess: () => {
       if (listId) {
         queryClient.invalidateQueries({ queryKey: shoppingKeys.list(listId) });
@@ -98,12 +105,13 @@ export function useDeleteShoppingItem(listId: string | null) {
 }
 
 export function useClearCheckedItems(listId: string | null) {
+  const { user } = useAuthUser();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: () => {
       if (!listId) return Promise.reject(new Error('No list selected.'));
-      return deleteCheckedItems(listId);
+      return deleteCheckedItems(user?.id ?? null, listId);
     },
     onSuccess: () => {
       if (listId) {

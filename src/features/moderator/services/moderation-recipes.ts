@@ -5,6 +5,21 @@ import type { PublicModerationStatus } from '@/types/schemas';
 
 export type ModerationDecision = 'approve' | 'reject' | 'flag';
 
+const PENDING_RECIPES_PAGE_SIZE = 20;
+
+type PendingRecipesPage = {
+  data: ModRecipe[];
+  hasNextPage: boolean;
+  nextCursor: string | null;
+};
+
+type PendingCursor = { createdAt: string; id: string };
+
+const encodePendingCursor = (row: { created_at: string; id: string }) =>
+  btoa(JSON.stringify({ createdAt: row.created_at, id: row.id } satisfies PendingCursor));
+
+const decodePendingCursor = (cursor: string): PendingCursor => JSON.parse(atob(cursor)) as PendingCursor;
+
 // Full recipe rows (shared full-recipe select, see features/recipes/types)
 // plus the joined author name from the `public_profile_info` view.
 const modRecipeSchema = fullRecipeSchema.extend({
@@ -18,25 +33,34 @@ const MODERATION_STATUS_BY_DECISION: Record<ModerationDecision, PublicModeration
   flag: 'flagged',
 };
 
-export async function fetchPendingRecipes(): Promise<ModRecipe[]> {
+export async function fetchPendingRecipes(cursor: string | null): Promise<PendingRecipesPage> {
   const supabase = getSupabaseBrowserClient();
 
-  const { data, error } = await supabase
+  let query = supabase
     .from('recipes')
     .select(`${RECIPE_SELECT}, public_profile_info!user_id(display_name)`)
-    .in('moderation_status', ['pending', 'flagged'])
+    .in('moderation_status', ['pending', 'flagged']);
+
+  // Keyset seek: rows strictly after the cursor in (created_at, id) order.
+  // Values are quoted so timestamp offsets like "+00:00" survive PostgREST parsing.
+  if (cursor) {
+    const { createdAt, id } = decodePendingCursor(cursor);
+    query = query.or(`created_at.gt."${createdAt}",and(created_at.eq."${createdAt}",id.gt."${id}")`);
+  }
+
+  const { data, error } = await query
     .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
     .order('position', { referencedTable: 'recipe_ingredients', ascending: true })
     .order('position', { referencedTable: 'recipe_steps', ascending: true })
-    .limit(100);
+    // +1 lookahead answers hasNextPage without a count.
+    .limit(PENDING_RECIPES_PAGE_SIZE + 1);
 
   if (error) {
     throw new Error(`Failed to fetch pending recipes: ${error.message}`);
   }
 
-  return (data ?? []).map((row) => {
-    // A view referenced in a select can come back wrapped in an array depending
-    // on the PostgREST embedding — handle both shapes like the old code did.
+  const rows = (data ?? []).map((row) => {
     const profile = Array.isArray(row.public_profile_info) ? row.public_profile_info[0] : row.public_profile_info;
 
     return modRecipeSchema.parse({
@@ -44,6 +68,16 @@ export async function fetchPendingRecipes(): Promise<ModRecipe[]> {
       author_name: profile?.display_name ?? null,
     });
   });
+
+  const pageRows = rows.slice(0, PENDING_RECIPES_PAGE_SIZE);
+  const hasNextPage = rows.length > PENDING_RECIPES_PAGE_SIZE;
+  const lastRow = hasNextPage ? pageRows.at(-1) : undefined;
+
+  return {
+    data: pageRows,
+    hasNextPage,
+    nextCursor: lastRow ? encodePendingCursor(lastRow) : null,
+  };
 }
 
 export async function moderateRecipe(recipeId: string, decision: ModerationDecision): Promise<void> {
