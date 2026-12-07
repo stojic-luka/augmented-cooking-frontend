@@ -80,7 +80,7 @@ export function useUpdateShoppingItem(listId: string | null) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ itemId, patch }: { itemId: string; patch: Parameters<typeof updateShoppingItem>[1] }) =>
+    mutationFn: ({ itemId, patch }: { itemId: string; patch: Parameters<typeof updateShoppingItem>[2] }) =>
       updateShoppingItem(user?.id ?? null, itemId, patch),
     onSuccess: () => {
       if (listId) {

@@ -47,10 +47,10 @@ describe('mealPlan service (Dexie + Supabase join)', () => {
     await addMealEntry(null, { date: '2026-01-05', mealType: 'dinner', recipeId: IDS.recipeA, servings: 2 });
     const [entry] = await planDb.mealPlanEntries.toArray();
 
-    await updateMealEntryServings(entry.id, 6);
+    await updateMealEntryServings(null, entry.id, 6);
     expect((await planDb.mealPlanEntries.get(entry.id))?.servings).toBe(6);
 
-    await removeMealEntry(entry.id);
+    await removeMealEntry(null, entry.id);
     expect(await planDb.mealPlanEntries.toArray()).toEqual([]);
   });
 });

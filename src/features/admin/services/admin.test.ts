@@ -250,9 +250,9 @@ describe('moderator services', () => {
       dbRecipe({ moderation_status: 'pending' }),
       dbRecipe({ id: IDS.recipeB, moderation_status: 'approved' }),
     ]);
-    const queue = await fetchPendingRecipes();
-    expect(queue.map((recipe) => recipe.id)).toEqual([IDS.recipeA]);
-    expect(queue[0].author_name).toBe('Cook');
+    const queue = await fetchPendingRecipes(null);
+    expect(queue.data.map((recipe) => recipe.id)).toEqual([IDS.recipeA]);
+    expect(queue.data[0].author_name).toBe('Cook');
   });
 
   it('moderateRecipe maps decisions to statuses via the RPC', async () => {
