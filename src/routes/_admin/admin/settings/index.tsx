@@ -16,7 +16,9 @@ export const Route = createFileRoute('/_admin/admin/settings/')({
     ]);
   },
   pendingComponent: AdminSystemPagePending,
-  errorComponent: AdminSystemPageError,
+  errorComponent: ({ error, reset }) => (
+    <AdminSystemPageError error={error instanceof Error ? error : new Error(String(error))} reset={reset} />
+  ),
   component: () => (
     <Container size="xl" py="xl">
       <AdminSystemPage />

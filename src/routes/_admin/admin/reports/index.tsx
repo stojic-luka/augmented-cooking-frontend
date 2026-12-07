@@ -12,7 +12,9 @@ export const Route = createFileRoute('/_admin/admin/reports/')({
     await context.queryClient.fetchInfiniteQuery(bugReportsOptions());
   },
   pendingComponent: AdminBugReportsPagePending,
-  errorComponent: AdminBugReportsPageError,
+  errorComponent: ({ error, reset }) => (
+    <AdminBugReportsPageError error={error instanceof Error ? error : new Error(String(error))} reset={reset} />
+  ),
   component: () => (
     <Container size="xl" py="xl">
       <AdminBugReportsPage />
