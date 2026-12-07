@@ -6,16 +6,25 @@
 
 import { z } from "zod";
 
-export const jsonSchema = z.lazy(() =>
-  z
-    .union([
-      z.string(),
-      z.number(),
-      z.boolean(),
-      z.record(z.string(), z.union([jsonSchema, z.undefined()])),
-      z.array(jsonSchema),
-    ])
-    .nullable(),
+type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue | undefined };
+
+export const jsonSchema: z.ZodType<JsonValue> = z.lazy(
+  (): z.ZodType<JsonValue> =>
+    z
+      .union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.record(z.string(), z.union([jsonSchema, z.undefined()])),
+        z.array(jsonSchema),
+      ])
+      .nullable(),
 );
 
 export const publicAiActionTypeSchema = z.union([
